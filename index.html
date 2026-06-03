@@ -1,0 +1,543 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>全资产财富管理</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js"></script>
+    <link rel="stylesheet" href="static/css/variables.css">
+    <link rel="stylesheet" href="static/css/layout.css">
+    <link rel="stylesheet" href="static/css/components.css">
+    <link rel="stylesheet" href="static/css/forms.css">
+    <link rel="stylesheet" href="static/css/dashboard.css">
+    <link rel="stylesheet" href="static/css/animations.css">
+</head>
+<body>
+
+<!-- ══ Sidebar ═══════════════════════════════════════════════════════════════ -->
+<aside class="sidebar" id="sidebar">
+    <div class="sidebar-brand">
+        <span class="brand-icon">&#9670;</span>
+        <span class="brand-text">财富管家</span>
+    </div>
+    <nav class="sidebar-nav">
+        <a href="#dashboard" class="nav-item active" data-nav="dashboard">
+            <span class="nav-icon">&#9632;</span><span class="nav-label">总览</span>
+        </a>
+        <a href="#accounts" class="nav-item" data-nav="accounts">
+            <span class="nav-icon">&#9638;</span><span class="nav-label">资产</span>
+        </a>
+        <a href="#institutions" class="nav-item" data-nav="institutions">
+            <span class="nav-icon">&#9700;</span><span class="nav-label">机构</span>
+        </a>
+        <a href="#reports" class="nav-item" data-nav="reports">
+            <span class="nav-icon">&#9776;</span><span class="nav-label">报表</span>
+        </a>
+    </nav>
+</aside>
+
+<!-- ══ Main ═══════════════════════════════════════════════════════════════════ -->
+<div class="main-wrapper">
+    <header class="topbar">
+        <div class="topbar-left">
+            <button class="sidebar-toggle" onclick="toggleSidebar()">&#9776;</button>
+            <span class="page-title" id="pageTitle">资产总览</span>
+        </div>
+        <div class="topbar-right">
+            <a href="#accounts-create" class="btn btn-primary btn-sm">+ 新增资产</a>
+        </div>
+    </header>
+
+    <main class="content">
+
+        <!-- Flash messages -->
+        <div id="flashContainer"></div>
+
+        <!-- ══ Dashboard ═══════════════════════════════════════════════════ -->
+        <section id="view-dashboard" class="view active">
+            <div class="summary-cards" id="summaryCards">
+                <div class="glass-card summary-card"><div class="card-label">总资产</div><div class="card-value">--</div></div>
+                <div class="glass-card summary-card"><div class="card-label">可支配现金</div><div class="card-value">--</div></div>
+                <div class="glass-card summary-card"><div class="card-label">资产账户</div><div class="card-value">--</div></div>
+                <div class="glass-card summary-card"><div class="card-label">机构数</div><div class="card-value">--</div></div>
+            </div>
+            <div class="charts-row">
+                <div class="glass-card chart-card"><h3 class="chart-title">资产类型分布</h3><div class="chart-inner"><canvas id="typePieChart"></canvas></div></div>
+                <div class="glass-card chart-card"><h3 class="chart-title">机构资产分布</h3><div class="chart-inner"><canvas id="instBarChart"></canvas></div></div>
+            </div>
+            <div class="glass-card chart-card" style="margin-top:20px">
+                <h3 class="chart-title">净值趋势</h3><div class="chart-inner"><canvas id="netWorthChart"></canvas></div>
+            </div>
+        </section>
+
+        <!-- ══ Accounts List ═══════════════════════════════════════════════ -->
+        <section id="view-accounts" class="view">
+            <div class="glass-card" style="margin-bottom:16px">
+                <form id="accountFilterForm" class="inline-form" onsubmit="return false">
+                    <select id="filterType"><option value="">全部类型</option></select>
+                    <select id="filterInst"><option value="">全部机构</option></select>
+                    <button type="button" class="btn btn-primary btn-sm" onclick="renderAccounts()">筛选</button>
+                </form>
+            </div>
+            <div class="glass-card"><div id="accountsTable"></div></div>
+        </section>
+
+        <!-- ══ Account Create ══════════════════════════════════════════════ -->
+        <section id="view-accounts-create" class="view">
+            <div class="glass-card snapshot-form" style="max-width:560px">
+                <h3 style="margin-bottom:16px">新增资产</h3>
+                <form id="accountCreateForm" onsubmit="handleCreateAccount(event)">
+                    <div class="form-group">
+                        <label>资产类型</label>
+                        <select name="asset_type" id="createAssetType" onchange="renderTypeForm()"></select>
+                    </div>
+                    <div class="form-group"><label>资产名称</label><input type="text" name="name" required placeholder="如：工商银行储蓄卡"></div>
+                    <div class="form-row">
+                        <div class="form-group" style="flex:1"><label>币种</label><select name="currency"><option>CNY</option><option>USD</option><option>HKD</option><option>EUR</option><option>JPY</option></select></div>
+                        <div class="form-group" style="flex:1"><label>所属机构</label><select name="institution_id" id="createInstSelect"><option value="">无</option></select></div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group" style="flex:1"><label>当前金额</label><input type="number" name="current_value" step="0.01" min="0" placeholder="0.00"></div>
+                        <div class="form-group" style="flex:1"><label>成本基础</label><input type="number" name="cost_basis" step="0.01" min="0" placeholder="选填"></div>
+                    </div>
+                    <div id="typeFormContainer"></div>
+                    <div class="form-group"><label>备注</label><input type="text" name="notes" placeholder="选填"></div>
+                    <button type="submit" class="btn btn-primary">创建资产</button>
+                </form>
+            </div>
+        </section>
+
+        <!-- ══ Account Detail ══════════════════════════════════════════════ -->
+        <section id="view-account-detail" class="view"><div id="accountDetailContent"></div></section>
+
+        <!-- ══ Institutions ════════════════════════════════════════════════ -->
+        <section id="view-institutions" class="view">
+            <div class="glass-card" style="margin-bottom:20px">
+                <h3 style="margin-bottom:12px">添加机构</h3>
+                <form id="instForm" class="inline-form" onsubmit="handleAddInstitution(event)">
+                    <input type="text" name="name" placeholder="机构名称" required>
+                    <select name="institution_type">
+                        <option value="bank">银行</option><option value="securities">券商</option>
+                        <option value="fund_wallet">基金平台</option><option value="digital_wallet">数字钱包</option>
+                        <option value="insurance">保险公司</option><option value="other">其他</option>
+                    </select>
+                    <input type="text" name="website" placeholder="网址（选填）">
+                    <button type="submit" class="btn btn-primary btn-sm">添加</button>
+                </form>
+            </div>
+            <div class="glass-card" id="institutionsTable"></div>
+        </section>
+
+        <!-- ══ Institution Detail ══════════════════════════════════════════ -->
+        <section id="view-institution-detail" class="view"><div id="institutionDetailContent"></div></section>
+
+        <!-- ══ Reports ═════════════════════════════════════════════════════ -->
+        <section id="view-reports" class="view">
+            <div class="glass-card chart-card" style="margin-bottom:20px">
+                <h3 class="chart-title">净值趋势</h3><div class="chart-inner"><canvas id="reportNetWorth"></canvas></div>
+            </div>
+            <div class="charts-row">
+                <div class="glass-card chart-card"><h3 class="chart-title">按资产类型</h3><div class="chart-inner"><canvas id="reportTypePie"></canvas></div></div>
+                <div class="glass-card chart-card"><h3 class="chart-title">按机构</h3><div class="chart-inner"><canvas id="reportInstBar"></canvas></div></div>
+            </div>
+        </section>
+
+    </main>
+</div>
+
+<!-- ══ Scripts ════════════════════════════════════════════════════════════════ -->
+<script src="static/js/store.js"></script>
+<script src="static/js/charts.js"></script>
+<script>
+// ── Init & Routing ──────────────────────────────────────────────────────────
+
+Store.seedDefaults();
+
+const TITLES = {
+    dashboard: '资产总览', accounts: '资产管理', 'accounts-create': '新增资产',
+    'account-detail': '账户详情', institutions: '机构管理', 'institution-detail': '机构详情', reports: '报表中心',
+};
+
+function navigate(hash) {
+    const page = (hash || location.hash || '#dashboard').replace('#', '').split('?')[0];
+    document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+    const view = document.getElementById('view-' + page);
+    if (view) view.classList.add('active');
+    document.getElementById('pageTitle').textContent = TITLES[page] || '';
+    document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+    const nav = document.querySelector(`[data-nav="${page.split('-')[0]}"]`);
+    if (nav) nav.classList.add('active');
+    document.getElementById('flashContainer').innerHTML = '';
+    // Close sidebar on mobile
+    document.getElementById('sidebar').classList.remove('open');
+
+    // Dispatch to renderer
+    const renderers = {
+        dashboard: renderDashboard, accounts: renderAccounts, 'accounts-create': renderCreateForm,
+        'account-detail': () => renderAccountDetail(parseInt(new URLSearchParams(location.hash.split('?')[1]||'').get('id'))),
+        institutions: renderInstitutions,
+        'institution-detail': () => renderInstitutionDetail(parseInt(new URLSearchParams(location.hash.split('?')[1]||'').get('id'))),
+        reports: renderReports,
+    };
+    if (renderers[page]) renderers[page]();
+}
+window.addEventListener('hashchange', () => navigate());
+window.addEventListener('DOMContentLoaded', () => navigate());
+
+function toggleSidebar() {
+    document.getElementById('sidebar').classList.toggle('open');
+}
+
+function flash(msg, type) {
+    const el = document.getElementById('flashContainer');
+    el.innerHTML = `<div class="flash flash-${type}">${msg}</div>`;
+    setTimeout(() => el.innerHTML = '', 3000);
+}
+
+// ── Helpers ─────────────────────────────────────────────────────────────────
+
+function fmt(v) { return v != null ? '¥ ' + v.toLocaleString('zh-CN', {minimumFractionDigits:2}) : '-'; }
+function fmtPnl(v) { return v > 0 ? `+${fmt(v)}` : fmt(v); }
+function getFormData(form) {
+    const fd = new FormData(form);
+    const data = {};
+    for (const [k, v] of fd) {
+        if (k.startsWith('meta_')) {
+            if (!data._meta) data._meta = {};
+            data._meta[k.replace('meta_', '')] = v;
+        } else {
+            data[k] = v;
+        }
+    }
+    return data;
+}
+
+// ── Populate Dropdowns ─────────────────────────────────────────────────────
+
+function populateTypeSelect(sel) {
+    sel.innerHTML = ASSET_TYPES.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
+}
+function populateInstSelect(sel) {
+    const insts = Store.getInstitutions();
+    let html = '<option value="">无</option>';
+    insts.forEach(i => html += `<option value="${i.id}">${i.name}</option>`);
+    sel.innerHTML = html;
+}
+
+// ── Dashboard ───────────────────────────────────────────────────────────────
+
+let dashCharts = {};
+
+function renderDashboard() {
+    const data = Store.getDashboardSummary();
+    const cards = document.querySelectorAll('#summaryCards .summary-card');
+    const vals = [fmt(data.total_value), fmt(data.total_cash), data.account_count, data.institution_count];
+    cards.forEach((c, i) => { c.querySelector('.card-value').textContent = vals[i]; });
+
+    // Destroy old charts
+    Object.values(dashCharts).forEach(c => c.destroy());
+    dashCharts = {};
+
+    if (data.alloc_by_type.length) {
+        dashCharts.typePie = ChartFactory.doughnut('typePieChart',
+            data.alloc_by_type.map(d => d.name),
+            data.alloc_by_type.map(d => d.value),
+            data.alloc_by_type.map(d => d.color));
+    }
+    if (data.alloc_by_inst.length) {
+        dashCharts.instBar = ChartFactory.bar('instBarChart',
+            data.alloc_by_inst.map(d => d.name),
+            [{label:'总资产', data: data.alloc_by_inst.map(d => d.value), color:'#d4a853'}]);
+    }
+
+    const nw = Store.getNetWorthData();
+    if (nw.labels.length) {
+        const ds = nw.datasets.map(d => ({...d, tension:0.3, pointRadius:2}));
+        ds.push({label:'总资产', data:nw.total, color:'#d4a853', borderWidth:3, tension:0.3, pointRadius:3});
+        dashCharts.nw = ChartFactory.line('netWorthChart', nw.labels, ds);
+    }
+}
+
+// ── Accounts ────────────────────────────────────────────────────────────────
+
+function renderAccounts() {
+    const typeF = document.getElementById('filterType').value;
+    const instF = document.getElementById('filterInst').value || null;
+    const accounts = Store.getAccounts(typeF, instF ? parseInt(instF) : null);
+
+    if (!accounts.length) {
+        document.getElementById('accountsTable').innerHTML =
+            '<div class="empty-state"><p>暂无资产</p><a href="#accounts-create" class="btn btn-primary">添加第一笔资产</a></div>';
+        return;
+    }
+    let html = `<table class="table"><thead><tr>
+        <th>名称</th><th>类型</th><th>机构</th><th>币种</th><th>当前金额</th><th>成本</th><th>盈亏</th></tr></thead><tbody>`;
+    accounts.forEach(a => {
+        html += `<tr>
+            <td><a href="#account-detail?id=${a.id}" class="inst-link">${a.name}</a></td>
+            <td><span class="asset-type-badge" style="background:${a.color}20;color:${a.color}">${a.type_label}</span></td>
+            <td>${a.institution_name||'-'}</td><td>${a.currency}</td>
+            <td class="num">${fmt(a.current_value)}</td>
+            <td class="num">${a.cost_basis?fmt(a.cost_basis):'-'}</td>
+            <td class="num ${a.pnl>0?'positive':a.pnl<0?'negative':''}">${a.pnl?fmtPnl(a.pnl):'-'}</td>
+        </tr>`;
+    });
+    html += '</tbody></table>';
+    document.getElementById('accountsTable').innerHTML = html;
+}
+
+// ── Account Create Form ─────────────────────────────────────────────────────
+
+function renderCreateForm() {
+    populateTypeSelect(document.getElementById('createAssetType'));
+    populateInstSelect(document.getElementById('createInstSelect'));
+    renderTypeForm();
+}
+
+const TYPE_FORMS = {
+    current_deposit: `<fieldset class="meta-fieldset"><legend>活期资产详情</legend>
+        <div class="form-row"><div class="form-group" style="flex:1"><label>银行名称</label><input type="text" name="meta_bank"></div>
+        <div class="form-group" style="flex:1"><label>年利率 (%)</label><input type="number" name="meta_interest_rate" step="0.01" min="0" placeholder="0.35"></div></div>
+        <div class="form-row"><div class="form-group" style="flex:1"><label>购入时间</label><input type="date" name="meta_buy_date"></div>
+        <div class="form-group" style="flex:1"><label>出售时间</label><input type="date" name="meta_sell_date"></div></div></fieldset>`,
+    fixed_deposit: `<fieldset class="meta-fieldset"><legend>定期存款详情</legend>
+        <div class="form-row"><div class="form-group" style="flex:1"><label>本金</label><input type="number" name="meta_principal" step="0.01" min="0"></div>
+        <div class="form-group" style="flex:1"><label>年利率 (%)</label><input type="number" name="meta_interest_rate" step="0.01" min="0" placeholder="2.00"></div></div>
+        <div class="form-row"><div class="form-group" style="flex:1"><label>起息日</label><input type="date" name="meta_start_date"></div>
+        <div class="form-group" style="flex:1"><label>到期日</label><input type="date" name="meta_maturity_date"></div></div>
+        <div class="form-row"><div class="form-group" style="flex:1"><label>购入时间</label><input type="date" name="meta_buy_date"></div>
+        <div class="form-group" style="flex:1"><label>出售时间</label><input type="date" name="meta_sell_date"></div></div></fieldset>`,
+    fund: `<fieldset class="meta-fieldset"><legend>基金详情</legend>
+        <div class="form-row"><div class="form-group" style="flex:1"><label>基金名称</label><input type="text" name="meta_fund_name"></div>
+        <div class="form-group" style="flex:1"><label>基金代码</label><input type="text" name="meta_fund_code"></div></div>
+        <div class="form-row"><div class="form-group" style="flex:1"><label>净值</label><input type="number" name="meta_nav" step="0.0001" min="0"></div>
+        <div class="form-group" style="flex:1"><label>份额</label><input type="number" name="meta_shares" step="0.01" min="0"></div></div>
+        <div class="form-row"><div class="form-group" style="flex:1"><label>购入时间</label><input type="date" name="meta_buy_date"></div>
+        <div class="form-group" style="flex:1"><label>出售时间</label><input type="date" name="meta_sell_date"></div></div></fieldset>`,
+    stock: `<fieldset class="meta-fieldset"><legend>股票详情</legend>
+        <div class="form-row"><div class="form-group" style="flex:1"><label>股票名称</label><input type="text" name="meta_stock_name"></div>
+        <div class="form-group" style="flex:1"><label>股票代码</label><input type="text" name="meta_stock_code"></div></div>
+        <div class="form-row"><div class="form-group" style="flex:1"><label>交易所</label><select name="meta_exchange"><option value="SH">上交所</option><option value="SZ">深交所</option><option value="HK">港交所</option><option value="US">美股</option></select></div>
+        <div class="form-group" style="flex:1"><label>持仓数量</label><input type="number" name="meta_shares" step="1" min="0"></div></div>
+        <div class="form-row"><div class="form-group" style="flex:1"><label>成本价</label><input type="number" name="meta_avg_cost_price" step="0.01" min="0"></div>
+        <div class="form-group" style="flex:1"><label>当前价</label><input type="number" name="meta_current_price" step="0.01" min="0"></div></div>
+        <div class="form-row"><div class="form-group" style="flex:1"><label>购入时间</label><input type="date" name="meta_buy_date"></div>
+        <div class="form-group" style="flex:1"><label>出售时间</label><input type="date" name="meta_sell_date"></div></div></fieldset>`,
+    precious_metal: `<fieldset class="meta-fieldset"><legend>贵金属详情</legend>
+        <div class="form-row"><div class="form-group" style="flex:1"><label>金属类型</label><select name="meta_metal_type"><option value="gold">黄金</option><option value="silver">白银</option><option value="platinum">铂金</option><option value="palladium">钯金</option></select></div>
+        <div class="form-group" style="flex:1"><label>持有形式</label><select name="meta_form"><option value="physical">实物</option><option value="etf">ETF</option><option value="paper">纸金属</option></select></div></div>
+        <div class="form-row"><div class="form-group" style="flex:1"><label>重量 (克)</label><input type="number" name="meta_weight_grams" step="0.01" min="0"></div>
+        <div class="form-group" style="flex:1"><label>纯度</label><input type="number" name="meta_purity" step="0.0001" min="0" max="1" value="0.9999"></div></div>
+        <div class="form-row"><div class="form-group" style="flex:1"><label>买入价 (元/克)</label><input type="number" name="meta_buy_price_per_gram" step="0.01" min="0"></div>
+        <div class="form-group" style="flex:1"><label>当前价 (元/克)</label><input type="number" name="meta_current_price_per_gram" step="0.01" min="0"></div></div>
+        <div class="form-row"><div class="form-group" style="flex:1"><label>购入时间</label><input type="date" name="meta_buy_date"></div>
+        <div class="form-group" style="flex:1"><label>出售时间</label><input type="date" name="meta_sell_date"></div></div></fieldset>`,
+    insurance: `<fieldset class="meta-fieldset"><legend>保险详情</legend>
+        <div class="form-row"><div class="form-group" style="flex:1"><label>保单名称</label><input type="text" name="meta_policy_name"></div>
+        <div class="form-group" style="flex:1"><label>保险公司</label><input type="text" name="meta_insurance_company"></div></div>
+        <div class="form-row"><div class="form-group" style="flex:1"><label>保险类型</label><select name="meta_insurance_type"><option value="life">寿险</option><option value="health">重疾/医疗</option><option value="endowment">年金</option></select></div>
+        <div class="form-group" style="flex:1"><label>缴费周期</label><select name="meta_payment_cycle"><option value="monthly">月缴</option><option value="quarterly">季缴</option><option value="annual">年缴</option></select></div></div>
+        <div class="form-row"><div class="form-group" style="flex:1"><label>年保费</label><input type="number" name="meta_premium_total" step="0.01" min="0"></div>
+        <div class="form-group" style="flex:1"><label>已缴金额</label><input type="number" name="meta_premium_paid" step="0.01" min="0"></div></div>
+        <div class="form-row"><div class="form-group" style="flex:1"><label>购买时间</label><input type="date" name="meta_buy_date"></div>
+        <div class="form-group" style="flex:1"><label>退保时间</label><input type="date" name="meta_sell_date"></div></div></fieldset>`,
+    wealth_product: `<fieldset class="meta-fieldset"><legend>理财产品详情</legend>
+        <div class="form-row"><div class="form-group" style="flex:1"><label>产品名称</label><input type="text" name="meta_product_name"></div>
+        <div class="form-group" style="flex:1"><label>发行方</label><input type="text" name="meta_issuer"></div></div>
+        <div class="form-row"><div class="form-group" style="flex:1"><label>风险等级</label><select name="meta_risk_level"><option value="R1">R1-低风险</option><option value="R2">R2-中低</option><option value="R3">R3-中</option><option value="R4">R4-中高</option><option value="R5">R5-高</option></select></div>
+        <div class="form-group" style="flex:1"><label>年化收益率 (%)</label><input type="number" name="meta_annual_return_rate" step="0.01" min="0" placeholder="3.00"></div></div>
+        <div class="form-row"><div class="form-group" style="flex:1"><label>购买金额</label><input type="number" name="meta_purchase_amount" step="0.01" min="0"></div>
+        <div class="form-group" style="flex:1"><label>持有收益</label><input type="number" name="meta_holding_return" step="0.01"></div></div>
+        <div class="form-row"><div class="form-group" style="flex:1"><label>购入时间</label><input type="date" name="meta_buy_date"></div>
+        <div class="form-group" style="flex:1"><label>出售时间</label><input type="date" name="meta_sell_date"></div></div></fieldset>`,
+};
+
+function renderTypeForm() {
+    const type = document.getElementById('createAssetType').value;
+    document.getElementById('typeFormContainer').innerHTML = TYPE_FORMS[type] || '';
+}
+
+function handleCreateAccount(e) {
+    e.preventDefault();
+    const fd = getFormData(e.target);
+    const instId = fd.institution_id ? parseInt(fd.institution_id) : null;
+    Store.addAccount({
+        name: fd.name, asset_type: fd.asset_type, currency: fd.currency,
+        institution_id: instId,
+        current_value: parseFloat(fd.current_value) || 0,
+        cost_basis: parseFloat(fd.cost_basis) || null,
+        extra: fd._meta || {},
+        notes: fd.notes || '',
+    });
+    flash('资产创建成功', 'success');
+    location.hash = '#accounts';
+}
+
+// ── Account Detail ─────────────────────────────────────────────────────────
+
+function renderAccountDetail(id) {
+    if (!id) { location.hash = '#accounts'; return; }
+    const a = Store.getAccount(id);
+    if (!a) { location.hash = '#accounts'; return; }
+    const snaps = Store.getSnapshots(id);
+    const metaHtml = a.extra ? Object.entries(a.extra).filter(([_,v]) => v !== '' && v != null && v !== 0)
+        .map(([k, v]) => `<div class="meta-row"><span>${k}</span><span>${v}</span></div>`).join('') : '';
+
+    let snapRows = '';
+    snaps.slice(0, 20).forEach(s => {
+        snapRows += `<tr><td>${s.date}</td><td class="num">${fmt(s.value)}</td><td>${s.note||''}</td>
+            <td><button class="btn btn-danger btn-sm" onclick="deleteSnapshot(${s.id},${id})">删</button></td></tr>`;
+    });
+
+    document.getElementById('accountDetailContent').innerHTML = `
+    <div class="summary-cards">
+        <div class="glass-card summary-card"><div class="card-label">当前金额</div><div class="card-value">${fmt(a.current_value)}</div><div class="card-sub">${a.currency}</div></div>
+        ${a.cost_basis ? `<div class="glass-card summary-card"><div class="card-label">成本</div><div class="card-value">${fmt(a.cost_basis)}</div></div>
+        <div class="glass-card summary-card"><div class="card-label">浮动盈亏</div><div class="card-value ${a.pnl>0?'positive':a.pnl<0?'negative':''}">${fmtPnl(a.pnl)}</div>${a.pnl_pct?`<div class="card-sub ${a.pnl_pct>0?'positive':'negative'}">${a.pnl_pct>0?'+':''}${a.pnl_pct}%</div>`:''}</div>` : ''}
+    </div>
+    <div class="two-col">
+        <div>
+            <div class="glass-card" style="margin-bottom:16px">
+                <h3>基本信息</h3>
+                <div class="stat-row">
+                    <div class="stat-item"><span class="stat-label">类型</span><span class="stat-value" style="color:${a.color}">${a.type_label}</span></div>
+                    <div class="stat-item"><span class="stat-label">币种</span><span class="stat-value">${a.currency}</span></div>
+                    <div class="stat-item"><span class="stat-label">机构</span><span class="stat-value">${a.institution_name||'-'}</span></div>
+                </div>
+                ${metaHtml ? `<div class="meta-detail">${metaHtml}</div>` : ''}
+            </div>
+            <div class="glass-card">
+                <h3>录入快照</h3>
+                <form onsubmit="handleAddSnapshot(event, ${a.id})" style="margin-top:8px">
+                    <div class="form-group"><label>金额</label><input type="number" name="value" step="0.01" min="0" required placeholder="${a.current_value}"></div>
+                    <div class="form-row"><div class="form-group" style="flex:1"><label>日期</label><input type="date" name="date" required></div>
+                    <div class="form-group" style="flex:1"><label>成本</label><input type="number" name="cost_basis" step="0.01" min="0" placeholder="选填"></div></div>
+                    <div class="form-group"><label>备注</label><input type="text" name="note"></div>
+                    <button type="submit" class="btn btn-primary btn-sm">保存快照</button>
+                    <button type="button" class="btn btn-danger btn-sm" style="margin-left:8px" onclick="if(confirm('确定归档此资产？')){Store.deleteAccount(${a.id});flash('已归档','success');location.hash='#accounts'}">归档</button>
+                </form>
+            </div>
+        </div>
+        <div>
+            <div class="glass-card chart-card"><h3 class="chart-title">历史走势</h3>
+                <div class="chart-inner"><canvas id="accountHistoryChart"></canvas></div></div>
+            ${snaps ? `<div class="glass-card" style="margin-top:16px"><h3>快照历史</h3>
+                <table class="table"><thead><tr><th>日期</th><th>金额</th><th>备注</th><th></th></tr></thead><tbody>${snapRows}</tbody></table></div>` : ''}
+        </div>
+    </div>`;
+
+    // History chart
+    if (snaps.length) {
+        const labels = snaps.map(s => s.date).reverse();
+        const data = snaps.map(s => s.value).reverse();
+        setTimeout(() => ChartFactory.line('accountHistoryChart', labels, [{label:a.name, data, color:a.color}]), 100);
+    }
+}
+
+function handleAddSnapshot(e, accId) {
+    e.preventDefault();
+    const fd = getFormData(e.target);
+    Store.addSnapshot(accId, parseFloat(fd.value), fd.cost_basis ? parseFloat(fd.cost_basis) : null,
+        fd.date || new Date().toISOString().slice(0,10), fd.note);
+    flash('快照保存成功', 'success');
+    renderAccountDetail(accId);
+}
+
+function deleteSnapshot(id, accId) {
+    if (!confirm('删除此快照？')) return;
+    Store.deleteSnapshot(id);
+    flash('快照已删除', 'success');
+    renderAccountDetail(accId);
+}
+
+// ── Institutions ───────────────────────────────────────────────────────────
+
+function renderInstitutions() {
+    const insts = Store.getInstitutions();
+    if (!insts.length) {
+        document.getElementById('institutionsTable').innerHTML = '<div class="empty-state"><p>还没有机构</p></div>';
+        return;
+    }
+    const types = {bank:'银行',securities:'券商',fund_wallet:'基金平台',digital_wallet:'数字钱包',insurance:'保险公司',other:'其他'};
+    let html = '<table class="table"><thead><tr><th>名称</th><th>类型</th><th>账户数</th><th>总资产</th><th></th></tr></thead><tbody>';
+    insts.forEach(inst => {
+        const accts = Store.getAccounts(null, inst.id);
+        const total = accts.reduce((s, a) => s + (a.current_value||0), 0);
+        html += `<tr>
+            <td><a href="#institution-detail?id=${inst.id}" class="inst-link">${inst.name}</a></td>
+            <td>${types[inst.institution_type]||inst.institution_type}</td>
+            <td>${accts.length}</td>
+            <td class="num">${fmt(total)}</td>
+            <td><button class="btn btn-danger btn-sm" onclick="if(confirm('确定删除？')){Store.deleteInstitution(${inst.id});renderInstitutions();flash('已删除','success')}">删除</button></td>
+        </tr>`;
+    });
+    html += '</tbody></table>';
+    document.getElementById('institutionsTable').innerHTML = html;
+}
+
+function handleAddInstitution(e) {
+    e.preventDefault();
+    const fd = getFormData(e.target);
+    if (!fd.name.trim()) return;
+    Store.addInstitution({name:fd.name.trim(), institution_type:fd.institution_type, icon:'bank', website:fd.website||'', notes:'', sort_order:Store.getInstitutions().length});
+    flash('机构添加成功', 'success');
+    renderInstitutions();
+    e.target.reset();
+}
+
+// ── Institution Detail ─────────────────────────────────────────────────────
+
+function renderInstitutionDetail(id) {
+    if (!id) { location.hash = '#institutions'; return; }
+    const inst = Store.getInstitution(id);
+    if (!inst) { location.hash = '#institutions'; return; }
+    const accts = Store.getAccounts(null, inst.id);
+    const total = accts.reduce((s, a) => s + (a.current_value||0), 0);
+    // Group by type
+    const grouped = {};
+    accts.forEach(a => {
+        if (!grouped[a.asset_type]) grouped[a.asset_type] = [];
+        grouped[a.asset_type].push(a);
+    });
+    let groupHtml = '';
+    Object.entries(grouped).forEach(([type, accounts]) => {
+        groupHtml += `<div class="glass-card" style="margin-bottom:16px"><h3 style="margin-bottom:8px">${ASSET_TYPE_MAP[type]||type}</h3>
+            <table class="table"><thead><tr><th>名称</th><th>币种</th><th>金额</th><th>成本</th><th>盈亏</th></tr></thead><tbody>`;
+        accounts.forEach(a => {
+            groupHtml += `<tr><td><a href="#account-detail?id=${a.id}">${a.name}</a></td>
+                <td>${a.currency}</td><td class="num">${fmt(a.current_value)}</td>
+                <td class="num">${a.cost_basis?fmt(a.cost_basis):'-'}</td>
+                <td class="num ${a.pnl>0?'positive':a.pnl<0?'negative':''}">${a.pnl?fmtPnl(a.pnl):'-'}</td></tr>`;
+        });
+        groupHtml += '</tbody></table></div>';
+    });
+    document.getElementById('institutionDetailContent').innerHTML = `
+        <div class="summary-cards"><div class="glass-card summary-card"><div class="card-label">总资产</div><div class="card-value">${fmt(total)}</div></div>
+        <div class="glass-card summary-card"><div class="card-label">活跃账户</div><div class="card-value">${accts.length}</div></div></div>
+        ${groupHtml || '<div class="empty-state"><p>该机构下没有活跃账户</p></div>'}`;
+}
+
+// ── Reports ─────────────────────────────────────────────────────────────────
+
+function renderReports() {
+    const nw = Store.getNetWorthData();
+    if (nw.labels.length) {
+        const ds = nw.datasets.map(d => ({...d, tension:0.3, pointRadius:2}));
+        ds.push({label:'总资产', data:nw.total, color:'#d4a853', borderWidth:3, tension:0.3, pointRadius:3});
+        ChartFactory.line('reportNetWorth', nw.labels, ds);
+    }
+    const alloc = Store.getAllocationData();
+    if (alloc.alloc_by_type.length) {
+        ChartFactory.doughnut('reportTypePie', alloc.alloc_by_type.map(d=>d.name), alloc.alloc_by_type.map(d=>d.value), alloc.alloc_by_type.map(d=>d.color));
+    }
+    if (alloc.alloc_by_inst.length) {
+        ChartFactory.bar('reportInstBar', alloc.alloc_by_inst.map(d=>d.name), [{label:'总资产', data:alloc.alloc_by_inst.map(d=>d.value), color:'#3b82f6'}]);
+    }
+}
+
+// ── Init filter dropdowns ───────────────────────────────────────────────────
+populateTypeSelect(document.getElementById('filterType'));
+populateInstSelect(document.getElementById('filterInst'));
+</script>
+</body>
+</html>

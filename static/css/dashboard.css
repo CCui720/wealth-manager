@@ -1,0 +1,21 @@
+/* ── Dashboard-specific styles ────────────────────────────────────────────── */
+
+/* Glass card is already in components.css */
+
+/* Number counting animation */
+.count-up {
+    transition: all 0.3s ease;
+}
+
+/* Dashboard chart containers */
+#typePieChart, #instBarChart, #netWorthChart {
+    max-height: 320px;
+}
+
+/* Responsive dashboard */
+@media (max-width: 768px) {
+    .summary-cards { grid-template-columns: 1fr 1fr; }
+    .charts-row { grid-template-columns: 1fr; }
+    .card-value { font-size: 22px; }
+    #typePieChart, #instBarChart { max-height: 260px; }
+}
