@@ -131,6 +131,11 @@ a:hover { opacity: 0.85; }
     width: 100%;
 }
 
+/* ── View Visibility ────────────────────────────────────────────────────── */
+
+.view { display: none; }
+.view.active { display: block; animation: fadeIn 0.25s ease; }
+
 /* ── Responsive ──────────────────────────────────────────────────────────── */
 
 @media (max-width: 768px) {
