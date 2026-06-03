@@ -182,7 +182,12 @@ function navigate(hash) {
     if (renderers[page]) renderers[page]();
 }
 window.addEventListener('hashchange', () => navigate());
-window.addEventListener('DOMContentLoaded', () => navigate());
+// DOMContentLoaded may have already fired — call navigate directly
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => navigate());
+} else {
+    navigate();
+}
 
 function toggleSidebar() {
     document.getElementById('sidebar').classList.toggle('open');
